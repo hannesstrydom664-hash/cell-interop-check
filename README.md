@@ -4,18 +4,17 @@ Host-side deterministic verification harnesses for constrained cellular/RF edge 
 
 ## Included Checks
 
-* **`tests/test_retx_gate.py`** — Combined invariant test covering fail-closed decoder bounds (#111) and bounded 16-slot RLC/HARQ retransmission fencing (#116):
+- **`tests/test_retx_gate.py`** — Combined invariant test covering fail-closed decoder bounds (#111) and bounded 16-slot RLC/HARQ retransmission fencing (#116):
   1. Oversized order (`MAX_ORDER_LEN + 1`) rejected (`TOO_LONG`) with zero queue mutation.
   2. Queue saturation (17 distinct active `seq_id`s) admits 1–16 and rejects #17 (`QUEUE_FULL`) with zero eviction.
   3. Fresh-TB superseding (`tb_gen` incremented) replaces matching `seq_id` in place and resets `attempt = 0`.
   4. Stale retransmission (`tb_gen < slot.tb_gen`) fenced (`STALE_EPOCH`) without mutating the active slot.
+- **`tools/diff_caps.py`** — Conservative Layer-0 capability manifest diff CLI (`--jsonl`, `--fail-on-hard`) with commit SHA pinning, schema version checks, and `FREQ_EPS` tolerance.
+- **`tests/test_diff_caps.py`** — Unit tests for `diff_caps.diff_manifests()` (identical clean match, `AUTH_REPRESENTATION_DIFF`, `PLMN_UNSPECIFIED`).
+- **`schema/cell_caps_v0.1.schema.json`** — JSON Schema (Draft 2020-12) defining the `cell_caps_v0.1` manifest contract.
 
 ## Running Locally
 
 ```bash
 pytest -v tests/
-```
-
-## License
-
-MIT
+python tools/diff_caps.py --fail-on-hard left.json right.json
