@@ -13,7 +13,6 @@ No radio hardware, ESP32 board, or external Python packages required. Verified l
 
 ## Active Checks
 
-
 | Test File | Upstream Reference | What It Verifies |
 | :--- | :--- | :--- |
 | `tests/test_diff_caps.py` | Layer-0 contract | Manifest schema validation, commit SHA checks, `FREQ_EPS` tolerance, and `--fail-on-hard` exit codes |
@@ -22,7 +21,7 @@ No radio hardware, ESP32 board, or external Python packages required. Verified l
 | `test_mib_smooth_retry.py` | `NoModem` PR #92 | `mib_decode_smooth_retries()` odd `span` bounds, attempt ordering, and `7/16` FFT reuse budget |
 | `tests/test_search_shift_and_jitter.py` | `ViezeVingertjes/NoModem` PR #1 | Whole-MHz tuning / signed offset math (`2120.3` → `2120 MHz`, `+300 kHz` within Nyquist) and `--jitter-ms` bounds (`0..5`) |
 | `tests/test_profile_nomodem_cell.py` | `NoModem` Base Station Mode | Fail-closed safety defaults (`tx_default: "off"`, `shielded_lab_only: true`), `cell`↔`cell` rejection, and `onboard` vs `host-sdr` IQ mismatch |
-[| `tests/test_link_recovery.py` | `NoModem` Roadmap | Fail-closed link recovery, stale-epoch packet fencing, and bounded retry cap (`MAX_RECOVERY_ATTEMPTS = 3`) | 
+| `test_link_recovery.py` | `NoModem` Roadmap | Fail-closed link recovery, stale-epoch packet fencing, and bounded retry cap (`MAX_RECOVERY_ATTEMPTS = 3`) |
 
 ## Quickstart
 
@@ -35,3 +34,4 @@ python3 tests/test_plmn_hygiene.py
 python3 test_mib_smooth_retry.py
 python3 tests/test_search_shift_and_jitter.py
 python3 tests/test_profile_nomodem_cell.py
+python3 test_link_recovery.py
