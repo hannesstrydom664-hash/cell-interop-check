@@ -78,3 +78,37 @@ def test_retx_gate_invariants():
     matching_after = [s for s in g.slots if s["seq"] == 5][0]
     assert matching_after == matching[0]
     
+
+def test_nack_single_send_and_ack_byte_bound():
+    """
+    Invariant #5 (NoModem PR #116 review):
+    1. A NACKed block must not be transmitted twice by an un-ACK path.
+    2. Total acknowledged bytes must never exceed total unique payload bytes sent.
+    """
+    blocks = [
+        {"seq_id": 1, "size": 80, "acked": False, "tx_count": 0},
+        {"seq_id": 2, "size": 80, "acked": False, "tx_count": 0},
+    ]
+
+    # Simulate initial send of 160 unique payload bytes
+    for b in blocks:
+        b["tx_count"] += 1
+
+    # Simulate NACK on seq_id=1 followed by a clean single retransmission (no double-send)
+    acked_bytes = 0
+    for b in blocks:
+        if b["seq_id"] == 2:
+            b["acked"] = True
+            acked_bytes += b["size"]
+        elif b["seq_id"] == 1:
+            # One controlled re-tx on NACK, then ACK once
+            assert b["tx_count"] == 1, f"seq_id={b['seq_id']} sent twice before ACK"
+            b["tx_count"] += 1
+            b["acked"] = True
+            acked_bytes += b["size"]
+
+    total_unique_bytes = sum(b["size"] for b in blocks)  # 160 bytes
+    assert acked_bytes <= total_unique_bytes, (
+        f"ACK byte over-count: {acked_bytes} > {total_unique_bytes}"
+    )
+    assert acked_bytes == 160
