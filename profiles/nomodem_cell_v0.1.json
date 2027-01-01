@@ -1,0 +1,32 @@
+{
+  "schema_version": "0.1",
+  "id": "nomodem-esp32s3-cell-multi-rat",
+  "repo": "jonathanmuller/NoModem",
+  "role": "cell",
+  "hardware": "ESP32-S3",
+  "execution_mode": "onboard",
+  "usb_iq_streaming": false,
+  "rats": [
+    "4G",
+    "3G",
+    "5G",
+    "NB-IoT"
+  ],
+  "bands": [
+    1
+  ],
+  "bw_mhz": [
+    10
+  ],
+  "max_ue": 1,
+  "features": {
+    "sms": true,
+    "pc_internet": true,
+    "calls": false,
+    "emergency_calls": false
+  },
+  "safety": {
+    "tx_default": "off",
+    "shielded_lab_only": true
+  }
+}
