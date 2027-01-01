@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cell_caps_v0.1.schema.json",
+  "title": "Cell Capability Manifest v0.1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "repo",
+    "role",
+    "provenance",
+    "radio",
+    "identity",
+    "auth"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "repo": { "type": "string", "minLength": 1 },
+    "role": { "type": "string", "enum": ["ue", "enb"] },
+    "provenance": {
+      "type": "object",
+      "required": ["source_commit", "source_paths", "extraction", "verified_date"],
+      "properties": {
+        "source_commit": { "type": "string", "minLength": 7 },
+        "source_paths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "extraction": { "type": "string" },
+        "verified_date": { "type": "string", "format": "date" }
+      }
+    },
+    "radio": {
+      "type": "object",
+      "required": ["rat", "bands", "duplex", "bandwidth_mhz", "scs_khz"],
+      "properties": {
+        "rat": { "type": "string" },
+        "bands": { "type": "array", "items": { "type": "integer" } },
+        "duplex": { "type": "string", "enum": ["FDD", "TDD"] },
+        "bandwidth_mhz": { "type": "number", "exclusiveMinimum": 0 },
+        "scs_khz": { "type": "number", "exclusiveMinimum": 0 },
+        "tdd_config": { "type": ["integer", "null"] },
+        "sample_rate_msps": { "type": ["number", "null"] },
+        "center_freq_mhz": { "type": ["number", "null"] },
+        "default_scan_skips_mhz": {
+          "type": "array",
+          "items": { "type": "number" }
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "plmn": { "type": ["string", "null"] }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "required": ["representation"],
+      "properties": {
+        "representation": { "type": "string" }
+      }
+    }
+  }
+}
