@@ -1,44 +1,86 @@
 # cell-interop-check
 
-Protocol-agnostic, zero-dependency Layer-0 capability manifest diffs and deterministic host-side invariant checks for cellular/RF interoperability (`4G`, `3G`, `5G`, `NB-IoT`).
+Zero-dependency, stdlib-only Python 3.10+ host-side verification harnesses and deterministic artifact custody tools.
 
-Built to verify edge-radio boundaries on the host (stdlib Python only, no hardware required) before flashing or opening RF transmit paths.
+Built for reproducible verification without external packages, virtual environments, or network calls.
 
-## Active Checks
+> **PASS ≠ ACCEPT.** A green test run or cryptographic `MATCH` confirms only the declared check on the inspected inputs. It does not confer human acceptance or guarantee complete system correctness.
 
-| Check | What it verifies |
-| --- | --- |
-| `tests/test_diff_caps.py` | Layer-0 capability manifest diff contract against `tools/diff_caps.py` and `schema/cell_caps_v0.1.schema.json` |
-| `tests/test_retx_gate.py` | Fail-closed decoder bounds (#111) and 16-slot RLC/HARQ retransmission fencing (#116) |
-| `tests/test_plmn_hygiene.py` | Synthetic test-fixture hygiene (rejects real PLMNs like `260-02`, accepts `001-01`/`999-*`) and SIB1 coverage across 10, 15, and 20 MHz |
-| `tests/test_mib_smooth_retry.py` | PR #92 contract check for `mib_decode_smooth_retries()` odd `span` bounds, attempt ordering, and 7/16 FFT reuse |
-| `tests/test_search_shift_and_jitter.py` | PR #1 frequency-offset math (`round(freq) + tune_offset_mhz`), signed offset, and decimal/unbounded `--jitter-ms` bounds |
-| `tests/test_profile_nomodem_cell.py` | Multi-RAT onboard ESP32-S3 base station profile (`profiles/nomodem_cell_v0.1.json`) enforcing `tx_default: "off"` and `shielded_lab_only: true` |
-| `tests/test_link_recovery.py` | Fail-closed link recovery, stale-epoch packet fencing, and bounded retry cap (`MAX_RECOVERY_ATTEMPTS = 3`) |
-| `tests/test_rlc_am_and_wraparound.py` | LTE SFN 1024 rollover, circular IQ ring-buffer wraparound, RLC AM 16-slot NACK/retx queue limits (PR #116), live Band 2 traces, and fail-closed `status_at` holdoff/overflow fencing |
-| `tests/test_nr_ss0_table.py` | 5G NR SearchSpace0 (TS 38.213 Table 13-11, PR #122) scanner allow-set vs. phone refuse-gate (`<= 7`), exact `Fraction` `M` factors (`1/2`, `1`, `2`), and fail-closed bounds checks |
+## Quick Start
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+No `pip install` required. Every module uses only the Python standard library.
 
 ## Repository Layout
 
-```text
-cell-interop-check/
-├── .github/workflows/
-│   └── interop-check.yml
-├── profiles/
-│   └── nomodem_cell_v0.1.json
-├── schema/
-│   └── cell_caps_v0.1.schema.json
-├── tools/
-│   └── diff_caps.py
-├── tests/
-│   ├── test_diff_caps.py
-│   ├── test_link_recovery.py
-│   ├── test_mib_smooth_retry.py
-│   ├── test_nr_ss0_table.py
-│   ├── test_plmn_hygiene.py
-│   ├── test_profile_nomodem_cell.py
-│   ├── test_retx_gate.py
-│   ├── test_rlc_am_and_wraparound.py
-│   └── test_search_shift_and_jitter.py
-├── LICENSE
-└── README.md
+### Tools (`tools/`)
+- `tools/diff_caps.py` — Layer 0 capability manifest diff tool.
+- `tools/seal_manifest.py` — Deterministic SHA-256 directory inventory sealer and fail-closed verifier (`akube-custody-v1`).
+
+### Tests (`tests/`)
+- `tests/test_diff_caps.py` — Capability manifest diff verification.
+- `tests/test_link_recovery.py` — Link recovery invariants.
+- `tests/test_mib_smooth_retry.py` — MIB smooth retry checks.
+- `tests/test_nr_ss0_table.py` — NR SS0 table verification (exact `Fraction` `M` factors).
+- `tests/test_plmn_hygiene.py` — PLMN hygiene checks.
+- `tests/test_profile_nomodem_cell.py` — Profile conformance checks.
+- `tests/test_retx_gate.py` — Retransmission gate, queue/epoch fencing, and decoder bounds.
+- `tests/test_rlc_am_and_wraparound.py` — RLC AM and sequence wraparound checks.
+- `tests/test_search_shift_and_jitter.py` — Search shift and jitter checks.
+- `tests/test_seal_manifest.py` — Regression suite for `tools/seal_manifest.py` (29 test cases).
+
+## Artifact Custody (`tools/seal_manifest.py`)
+
+Single-file SHA-256 directory sealer and fail-closed verifier. Requires Python 3.10+ and POSIX descriptor-relative filesystem support (`dir_fd`, `O_DIRECTORY`, `O_NOFOLLOW`, `O_NONBLOCK`).
+
+### Usage
+
+```bash
+# Generate a standard sha256sum-compatible baseline
+python3 -IB tools/seal_manifest.py seal payload --out checksums.txt
+
+# Generate a deterministic akube-custody-v1 JSON envelope
+python3 -IB tools/seal_manifest.py seal payload --out baseline.json --json
+
+# Verify strictly (fails on missing, modified, extra, or unsafe files)
+python3 -IB tools/seal_manifest.py verify payload --manifest baseline.json
+
+# Verify with extra regular files permitted (weakens coverage; not for strict custody)
+python3 -IB tools/seal_manifest.py verify payload --manifest baseline.json --allow-extra
+```
+
+### Custody States (`akube-custody-v1`)
+
+| State | Meaning |
+| --- | --- |
+| `SEALED` | Baseline manifest generated (no verification has occurred yet) |
+| `MATCH` | Verification succeeded against the inspected tree |
+| `FAIL` | Mismatch, missing/extra file, unsafe path/object, or operational error |
+| `ACCEPT` | Explicit human decision only (`human_signoff` remains `null` in generated manifests) |
+
+### Exit Codes
+
+- `0` — requested operation succeeded (`SEALED` or `MATCH`).
+- `1` — verification mismatch, malformed input, missing file, unsafe object, or operational error.
+- `2` — CLI usage / argument error.
+
+### Scope & Defaults
+
+- Default exclusions: `.git`, `__pycache__`, `.pytest_cache`, `.DS_Store`. Repeat `--exclude` on both commands to replace defaults.
+- Empty directories are ignored.
+- Manifest input/output is capped at 16 MiB; file hashing streams in 64 KiB blocks.
+- Output uses a flushed temporary file and same-directory atomic replacement (with best-effort parent directory `fsync`).
+- Note: Re-sealing to an existing compatible manifest path replaces it (including across text/JSON formats). Keep trusted baselines protected independently.
+
+### Known Limits
+
+- Requires a stable, trusted filesystem during sealing and verification.
+- Does not provide a point-in-time snapshot, authentication, permissions/timestamp/ownership coverage, or provenance of the manifest itself.
+- An actor able to replace both the payload files and the manifest can obtain a `MATCH`.
+
+## License
+
+MIT License. Owner / Maintainer: Hannes Strydom (`@ItsMeHannes`).
