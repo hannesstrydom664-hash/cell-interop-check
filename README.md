@@ -1,37 +1,44 @@
 # cell-interop-check
 
-Lean, zero-dependency Layer-0 capability manifest diffing and host-side deterministic invariant checks for software-defined and MCU-based cellular implementations (e.g., `jonathanmuller/NoModem`, `ViezeVingertjes/NoModem`, ChipCell).
+Protocol-agnostic, zero-dependency Layer-0 capability manifest diffs and deterministic host-side invariant checks for cellular/RF interoperability (`4G`, `3G`, `5G`, `NB-IoT`).
 
-No radio hardware, ESP32 board, or external Python packages required. Verified locally in Pythonista (Python 3.10) and in GitHub Actions CI.
-
-## Repository Layout
-
-* `schema/cell_caps_v0.1.schema.json` — Layer-0 capability manifest schema (v0.1)
-* `tools/diff_caps.py` — Protocol-agnostic capability manifest diff tool (`--json`, `--fail-on-hard`, `FREQ_EPS` tolerance, `ROLE_NOT_PAIRED` enforcement)
-* `profiles/nomodem_cell_v0.1.json` — Multi-RAT onboard ESP32-S3 base station profile (`4G`, `3G`, `5G`, `NB-IoT`, Band 1, 10 MHz, `tx_default: "off"`, `shielded_lab_only: true`)
-* `tests/` — Host-side invariant harnesses (see below)
+Built to verify edge-radio boundaries on the host (stdlib Python only, no hardware required) before flashing or opening RF transmit paths.
 
 ## Active Checks
 
-| Test File | Upstream Reference | What It Verifies |
-| :--- | :--- | :--- |
-| `tests/test_diff_caps.py` | Layer-0 contract | Manifest schema validation, commit SHA checks, `FREQ_EPS` tolerance, and `--fail-on-hard` exit codes |
-| `tests/test_retx_gate.py` | `NoModem` #111 / #116 | Fail-closed decoder bounds and 16-slot RLC/HARQ retransmission fencing (including NACK single-send and ACK byte bound) |
-| `tests/test_plmn_hygiene.py` | Synthetic fixture hygiene | Rejects real PLMNs (e.g., `260-02`), accepts test PLMNs (`001-01`/`999-*`), and checks 1-port SIB1 coverage (10, 15, 20 MHz) |
-| `test_mib_smooth_retry.py` | `NoModem` PR #92 | `mib_decode_smooth_retries()` odd `span` bounds, attempt ordering, and `7/16` FFT reuse budget |
-| `tests/test_search_shift_and_jitter.py` | `ViezeVingertjes/NoModem` PR #1 | Whole-MHz tuning / signed offset math (`2120.3` → `2120 MHz`, `+300 kHz` within Nyquist) and `--jitter-ms` bounds (`0..5`) |
-| `tests/test_profile_nomodem_cell.py` | `NoModem` Base Station Mode | Fail-closed safety defaults (`tx_default: "off"`, `shielded_lab_only: true`), `cell`↔`cell` rejection, and `onboard` vs `host-sdr` IQ mismatch |
-| `test_link_recovery.py` | `NoModem` Roadmap | Fail-closed link recovery, stale-epoch packet fencing, and bounded retry cap (`MAX_RECOVERY_ATTEMPTS = 3`) |
+| Check | What it verifies |
+| --- | --- |
+| `tests/test_diff_caps.py` | Layer-0 capability manifest diff contract against `tools/diff_caps.py` and `schema/cell_caps_v0.1.schema.json` |
+| `tests/test_retx_gate.py` | Fail-closed decoder bounds (#111) and 16-slot RLC/HARQ retransmission fencing (#116) |
+| `tests/test_plmn_hygiene.py` | Synthetic test-fixture hygiene (rejects real PLMNs like `260-02`, accepts `001-01`/`999-*`) and SIB1 coverage across 10, 15, and 20 MHz |
+| `tests/test_mib_smooth_retry.py` | PR #92 contract check for `mib_decode_smooth_retries()` odd `span` bounds, attempt ordering, and 7/16 FFT reuse |
+| `tests/test_search_shift_and_jitter.py` | PR #1 frequency-offset math (`round(freq) + tune_offset_mhz`), signed offset, and decimal/unbounded `--jitter-ms` bounds |
+| `tests/test_profile_nomodem_cell.py` | Multi-RAT onboard ESP32-S3 base station profile (`profiles/nomodem_cell_v0.1.json`) enforcing `tx_default: "off"` and `shielded_lab_only: true` |
+| `tests/test_link_recovery.py` | Fail-closed link recovery, stale-epoch packet fencing, and bounded retry cap (`MAX_RECOVERY_ATTEMPTS = 3`) |
+| `tests/test_rlc_am_and_wraparound.py` | LTE SFN 1024 rollover, circular IQ ring-buffer wraparound, RLC AM 16-slot NACK/retx queue limits (PR #116), live Band 2 traces, and fail-closed `status_at` holdoff/overflow fencing |
+| `tests/test_nr_ss0_table.py` | 5G NR SearchSpace0 (TS 38.213 Table 13-11, PR #122) scanner allow-set vs. phone refuse-gate (`<= 7`), exact `Fraction` `M` factors (`1/2`, `1`, `2`), and fail-closed bounds checks |
 
-## Quickstart
+## Repository Layout
 
-Run any check directly with Python 3:
-
-```bash
-python3 tests/test_diff_caps.py
-python3 tests/test_retx_gate.py
-python3 tests/test_plmn_hygiene.py
-python3 test_mib_smooth_retry.py
-python3 tests/test_search_shift_and_jitter.py
-python3 tests/test_profile_nomodem_cell.py
-python3 test_link_recovery.py
+```text
+cell-interop-check/
+├── .github/workflows/
+│   └── interop-check.yml
+├── profiles/
+│   └── nomodem_cell_v0.1.json
+├── schema/
+│   └── cell_caps_v0.1.schema.json
+├── tools/
+│   └── diff_caps.py
+├── tests/
+│   ├── test_diff_caps.py
+│   ├── test_link_recovery.py
+│   ├── test_mib_smooth_retry.py
+│   ├── test_nr_ss0_table.py
+│   ├── test_plmn_hygiene.py
+│   ├── test_profile_nomodem_cell.py
+│   ├── test_retx_gate.py
+│   ├── test_rlc_am_and_wraparound.py
+│   └── test_search_shift_and_jitter.py
+├── LICENSE
+└── README.md
